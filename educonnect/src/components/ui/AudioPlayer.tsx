@@ -6,9 +6,18 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Audio, AVPlaybackStatus } from 'expo-av';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+
+// expo-av requires a development build (native module ExponentAV).
+// Guard the import so screens don't crash when running in Expo Go.
+let Audio: any = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  Audio = require('expo-av').Audio;
+} catch {
+  // Running in Expo Go — native module unavailable
+}
 
 type Props = {
   uri: string;
@@ -24,14 +33,14 @@ function formatTime(ms: number): string {
 
 export function AudioPlayer({ uri, title }: Props) {
   const theme = useTheme();
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<any>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
   const [durationMs, setDurationMs] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const onPlaybackStatusUpdate = useCallback((status: AVPlaybackStatus) => {
+  const onPlaybackStatusUpdate = useCallback((status: any) => {
     if (!status.isLoaded) return;
     setIsPlaying(status.isPlaying);
     setPositionMs(status.positionMillis ?? 0);
@@ -43,8 +52,9 @@ export function AudioPlayer({ uri, title }: Props) {
   }, []);
 
   useEffect(() => {
-    let sound: Audio.Sound;
+    if (!Audio) { setLoading(false); return; }
 
+    let sound: any;
     async function load() {
       try {
         await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
@@ -61,12 +71,8 @@ export function AudioPlayer({ uri, title }: Props) {
         setLoading(false);
       }
     }
-
     load();
-
-    return () => {
-      sound?.unloadAsync();
-    };
+    return () => { sound?.unloadAsync(); };
   }, [uri, onPlaybackStatusUpdate]);
 
   const togglePlay = async () => {
@@ -80,6 +86,18 @@ export function AudioPlayer({ uri, title }: Props) {
 
   const progress = durationMs > 0 ? positionMs / durationMs : 0;
 
+  // Fallback when expo-av is unavailable (Expo Go)
+  if (!Audio) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
+        {title ? <Text style={[styles.title, { color: theme.text }]}>{title}</Text> : null}
+        <Text style={[styles.unavailable, { color: theme.textSecondary }]}>
+          Audio playback requires a development build.
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
       {title ? (
@@ -92,9 +110,14 @@ export function AudioPlayer({ uri, title }: Props) {
         <Text style={styles.error}>{error}</Text>
       ) : (
         <View style={styles.row}>
-          <Pressable onPress={togglePlay} disabled={loading} style={styles.playButton} accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
+          <Pressable
+            onPress={togglePlay}
+            disabled={loading}
+            style={styles.playButton}
+            accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+          >
             {loading ? (
-              <ActivityIndicator size="small" color="#4F46E5" />
+              <ActivityIndicator size="small" color="#fff" />
             ) : (
               <Text style={styles.playIcon}>{isPlaying ? '⏸' : '▶️'}</Text>
             )}
@@ -116,19 +139,9 @@ export function AudioPlayer({ uri, title }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    borderRadius: 10,
-    padding: Spacing.two,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginBottom: Spacing.one,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
+  container: { borderRadius: 10, padding: Spacing.two },
+  title: { fontSize: 14, fontWeight: '500', marginBottom: Spacing.one },
+  row: { flexDirection: 'row', alignItems: 'center' },
   playButton: {
     width: 36,
     height: 36,
@@ -138,12 +151,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: Spacing.two,
   },
-  playIcon: {
-    fontSize: 16,
-  },
-  progressWrapper: {
-    flex: 1,
-  },
+  playIcon: { fontSize: 16 },
+  progressWrapper: { flex: 1 },
   progressBar: {
     flexDirection: 'row',
     height: 4,
@@ -152,14 +161,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 4,
   },
-  progressFill: {
-    backgroundColor: '#4F46E5',
-  },
-  time: {
-    fontSize: 11,
-  },
-  error: {
-    color: '#EF4444',
-    fontSize: 12,
-  },
+  progressFill: { backgroundColor: '#4F46E5' },
+  time: { fontSize: 11 },
+  error: { color: '#EF4444', fontSize: 12 },
+  unavailable: { fontSize: 12, fontStyle: 'italic' },
 });

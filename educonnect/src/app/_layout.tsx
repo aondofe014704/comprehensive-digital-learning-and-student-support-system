@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import { Stack, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -10,7 +10,13 @@ import { NotificationProvider } from '@/context/NotificationContext';
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
-  const colorScheme = useColorScheme();
+  const systemScheme = useColorScheme();
+  // On web, useColorScheme() returns null during SSR.
+  // We delay reading it until the client has mounted to avoid
+  // the server/client background-color hydration mismatch.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+  const colorScheme = mounted ? systemScheme : 'light';
   const { session, role, loading } = useAuth();
 
   useEffect(() => {
