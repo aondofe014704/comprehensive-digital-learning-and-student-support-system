@@ -34,6 +34,11 @@ function RootNavigator() {
     } else if (role === 'admin') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       router.replace('/(admin)/dashboard' as any);
+    } else if (session && role === null) {
+      // Session exists but profile/role not loaded yet — default to student dashboard.
+      // This covers the brief window after signup before the trigger fires.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      router.replace('/(student)/dashboard' as any);
     }
   }, [session, role, loading]);
 

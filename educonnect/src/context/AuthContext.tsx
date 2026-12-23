@@ -36,12 +36,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .from('profiles')
       .select('*')
       .eq('user_id', userId)
-      .single();
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
     if (error) {
       console.error('fetchProfile error:', error.message);
       return null;
     }
-    return data as Profile;
+    return data as Profile | null;
   }
 
   async function applySession(currentSession: Session | null) {
@@ -98,16 +100,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     if (error) throw error;
 
+    // Profile is created automatically by the database trigger (handle_new_user).
+    // Wait 1 second for the trigger to fire before fetching the profile.
     if (data.user) {
-      const { error: profileError } = await supabase.from('profiles').insert({
-        user_id: data.user.id,
-        full_name: fullName,
-        email,
-        role: userRole,
-      });
-      if (profileError) {
-        console.error('Profile insert error:', profileError.message);
-      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
 
     if (data.session) {

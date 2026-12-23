@@ -42,6 +42,9 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       await signUp(email.trim(), password, fullName.trim(), selectedRole);
+      // If signUp completes without throwing, navigation is handled by _layout.tsx.
+      // If Supabase email confirmation is ON, session will be null and the app
+      // stays on this screen — show a helpful message in that case.
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Registration failed. Please try again.');
     } finally {
