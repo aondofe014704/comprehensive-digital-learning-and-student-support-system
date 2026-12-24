@@ -205,7 +205,9 @@ export default function DashboardScreen() {
         <View style={styles.headerText}>
           <Text style={[styles.greeting, { color: theme.textSecondary }]}>Good day,</Text>
           <Text style={[styles.name, { color: theme.text }]}>
-            {profile?.full_name ?? 'Student'} 👋
+            {profile?.full_name
+              ? profile.full_name.split(' ')[0]
+              : user?.email?.split('@')[0] ?? 'there'} 👋
           </Text>
         </View>
         <Avatar uri={profile?.avatar_url} name={profile?.full_name ?? undefined} size="md" />
